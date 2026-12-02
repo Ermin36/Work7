@@ -18,7 +18,7 @@ class CourseSerializer(serializers.ModelSerializer):
         return obj.subscriptions.filter(user=user).exists()
 
     def get_lesson_count(self, obj):
-        return obj.lesson.count()
+        return obj.lessons.count()
 
     class Meta:
         model = Course

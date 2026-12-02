@@ -13,6 +13,7 @@ from .permissions import IsOwnerOrModeratorReadOnly
 class CourseViewSet(viewsets.GenericViewSet):
     permission_classes = [IsOwnerOrModeratorReadOnly]
     pagination_class = CoursePagination
+    serializer_class = CourseSerializer
 
     def list(self, request):
         user = request.user
@@ -38,20 +39,20 @@ class CourseViewSet(viewsets.GenericViewSet):
         return response.Response(serializer.data, status=status.HTTP_201_CREATED)
 
     def retrieve(self, request, pk=None):
-        course = get_object_or_404(Course, pk=pk)
-        serializer = CourseSerializer(course)
+        course = get_object_or_404(Course, pk=pk)  # см. ниже, а пока оставь get_object_or_404
+        serializer = self.get_serializer(course)
         return response.Response(serializer.data)
 
     def update(self, request, pk=None):
         course = get_object_or_404(Course, pk=pk)
-        serializer = CourseSerializer(course, data=request.data)
+        serializer = self.get_serializer(course, data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return response.Response(serializer.data)
 
     def partial_update(self, request, pk=None):
         course = get_object_or_404(Course, pk=pk)
-        serializer = CourseSerializer(course, data=request.data, partial=True)
+        serializer = self.get_serializer(course, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return response.Response(serializer.data)
@@ -83,9 +84,16 @@ class LessonDetail(generics.RetrieveAPIView):
     serializer_class = LessonSerializer
     permission_classes = [IsOwnerOrModeratorReadOnly]
 
+    def get_queryset(self):
+        user = self.request.user
+        if user.groups.filter(name='Модераторы').exists() or user.is_superuser:
+            return Lesson.objects.all()
+        return Lesson.objects.filter(author=user)
+
     def get_object(self):
-        queryset = self.get_queryset()
-        return get_object_or_404(queryset, pk=self.kwargs['pk'])
+        obj = get_object_or_404(self.get_queryset(), pk=self.kwargs['pk'])
+        self.check_object_permissions(self.request, obj)   # ← добавить
+        return obj
 
 class LessonUpdate(generics.UpdateAPIView):
 
@@ -96,8 +104,9 @@ class LessonUpdate(generics.UpdateAPIView):
         return Lesson.objects.all()
 
     def get_object(self):
-        queryset = self.get_queryset()
-        return get_object_or_404(queryset, pk=self.kwargs['pk'])
+        obj = get_object_or_404(self.get_queryset(), pk=self.kwargs['pk'])
+        self.check_object_permissions(self.request, obj)   # ← добавить
+        return obj
 
 class LessonDelete(generics.DestroyAPIView):
 
@@ -108,8 +117,9 @@ class LessonDelete(generics.DestroyAPIView):
         return Lesson.objects.all()
 
     def get_object(self):
-        queryset = self.get_queryset()
-        return get_object_or_404(queryset, pk=self.kwargs['pk'])
+        obj = get_object_or_404(self.get_queryset(), pk=self.kwargs['pk'])
+        self.check_object_permissions(self.request, obj)   # ← добавить
+        return obj
 
 
 #Subscription

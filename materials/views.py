@@ -1,23 +1,35 @@
 from rest_framework import viewsets, generics, response, status, views
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
+from django.db.models import Exists, OuterRef
 
 from .models import Lesson, Course, Subscription
+from .pagination import CoursePagination, LessonPagination
 from .serializers import CourseSerializer, LessonSerializer
 from .permissions import IsOwnerOrModeratorReadOnly
 
 # Create your views here.
 #Courses
-class CourseViewSet(viewsets.ViewSet):
+class CourseViewSet(viewsets.GenericViewSet):
     permission_classes = [IsOwnerOrModeratorReadOnly]
+    pagination_class = CoursePagination
 
     def list(self, request):
         user = request.user
-        queryset = Course.objects.all()
+        queryset = Course.objects.annotate(
+            is_subscribed=Exists(
+                Subscription.objects.filter(course=OuterRef('pk'), user=user)
+            )
+        )
         if not (user.groups.filter(name='Модераторы').exists() or user.is_superuser):
             queryset = queryset.filter(author=user)
-        serializer = CourseSerializer(queryset, many=True)
-        return response.Response(serializer.data)
+
+        serializer = CourseSerializer(
+            self.paginate_queryset(queryset),
+            many=True,
+            context={'request': request},
+        )
+        return self.get_paginated_response(serializer.data)
 
     def create(self, request):
         serializer = CourseSerializer(data=request.data)
@@ -54,6 +66,7 @@ class CourseViewSet(viewsets.ViewSet):
 class LessonCreateList(generics.ListCreateAPIView):
 
     serializer_class = LessonSerializer
+    pagination_class = LessonPagination
     permission_classes = [IsOwnerOrModeratorReadOnly]
 
     def get_queryset(self):

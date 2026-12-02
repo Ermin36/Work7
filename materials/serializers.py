@@ -11,10 +11,15 @@ class LessonSerializer(serializers.ModelSerializer):
 class CourseSerializer(serializers.ModelSerializer):
     lessons = LessonSerializer(many=True, read_only=True)
     lesson_count = serializers.SerializerMethodField()
+    is_subscribed = serializers.SerializerMethodField()
+
+    def get_is_subscribed(self, obj):
+        user = self.context['request'].user
+        return obj.subscriptions.filter(user=user).exists()
 
     def get_lesson_count(self, obj):
         return obj.lesson.count()
 
     class Meta:
         model = Course
-        fields = ('title', 'image', 'description', 'lesson_count', 'lessons')
+        fields = ('title', 'image', 'description', 'lesson_count', 'lessons', 'is_subscribed')

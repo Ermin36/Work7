@@ -1,7 +1,8 @@
-from rest_framework import viewsets, generics, response, status
+from rest_framework import viewsets, generics, response, status, views
 from django.shortcuts import get_object_or_404
+from rest_framework.response import Response
 
-from .models import Lesson, Course
+from .models import Lesson, Course, Subscription
 from .serializers import CourseSerializer, LessonSerializer
 from .permissions import IsOwnerOrModeratorReadOnly
 
@@ -96,3 +97,23 @@ class LessonDelete(generics.DestroyAPIView):
     def get_object(self):
         queryset = self.get_queryset()
         return get_object_or_404(queryset, pk=self.kwargs['pk'])
+
+
+#Subscription
+class SubscriptionToggle(views.APIView):
+
+    def post(self, *args, **kwargs):
+        user = self.request.user
+        course_id = self.request.data.get('course')
+        course_item = get_object_or_404(Course, pk=course_id)
+
+        subs_item = Subscription.objects.filter(user=user, course=course_item)
+
+        if subs_item.exists():
+            subs_item.delete()
+            message = 'подписка удалена'
+        else:
+            Subscription.objects.create(user=user, course=course_item)
+            message = 'подписка добавлена'
+
+        return Response({"message": message}, status=status.HTTP_200_OK)

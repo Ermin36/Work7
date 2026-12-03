@@ -1,9 +1,14 @@
 from rest_framework import serializers
 
 from .models import Course, Lesson
+from .validators import UrlValidator
 
 
 class LessonSerializer(serializers.ModelSerializer):
+    video_url = serializers.URLField(
+        max_length=500,
+        validators=[UrlValidator()],
+    )
     class Meta:
         model = Lesson
         fields = ('title', 'preview', 'description', 'video_url', 'courses')

@@ -1,7 +1,6 @@
 from django.db import models
 
 from config import settings
-from .validators import UrlValidator
 
 
 # Create your models here.
@@ -43,7 +42,6 @@ class Lesson(models.Model):
     video_url = models.URLField(
         max_length=500,
         verbose_name='Ссылка на видео',
-        validators=[UrlValidator()],
     )
     courses = models.ForeignKey(
         Course,

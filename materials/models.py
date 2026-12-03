@@ -59,3 +59,32 @@ class Lesson(models.Model):
         verbose_name = 'Урок'
         verbose_name_plural = 'Уроки'
         ordering = ('title',)
+
+
+class Subscription(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='subscriptions',
+        verbose_name="Пользователь"
+    )
+    course = models.ForeignKey(
+        Course,
+        on_delete=models.CASCADE,
+        related_name='subscriptions',
+        verbose_name="Курс"
+    )
+
+    def __str__(self):
+        return f'{self.user.email} — {self.course.title}'
+
+    class Meta:
+        verbose_name = 'Подписка'
+        verbose_name_plural = 'Подписки'
+        # одна подписка пользователя на курс — защита от дублей
+        constraints = [
+            models.UniqueConstraint(
+                fields=('user', 'course'),
+                name='unique_user_course_subscription',
+            ),
+        ]

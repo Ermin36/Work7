@@ -11,6 +11,7 @@ from .permissions import IsOwnerOrModeratorReadOnly
 # Create your views here.
 #Courses
 class CourseViewSet(viewsets.GenericViewSet):
+    queryset = Course.objects.all()
     permission_classes = [IsOwnerOrModeratorReadOnly]
     pagination_class = CoursePagination
     serializer_class = CourseSerializer
@@ -85,6 +86,9 @@ class LessonDetail(generics.RetrieveAPIView):
     permission_classes = [IsOwnerOrModeratorReadOnly]
 
     def get_queryset(self):
+        if getattr(self, 'swagger_fake_view', False):
+            return Lesson.objects.all()
+
         user = self.request.user
         if user.groups.filter(name='Модераторы').exists() or user.is_superuser:
             return Lesson.objects.all()

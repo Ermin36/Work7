@@ -4,9 +4,17 @@ from rest_framework.response import Response
 from django.db.models import Exists, OuterRef
 
 from .models import Lesson, Course, Subscription
+from users.models import Payments
 from .pagination import CoursePagination, LessonPagination
 from .serializers import CourseSerializer, LessonSerializer
 from .permissions import IsOwnerOrModeratorReadOnly
+
+from .services import (
+    StripeAPIError,
+    create_checkout_session,
+    create_stripe_price,
+    create_stripe_product,
+)
 
 # Create your views here.
 #Courses
@@ -144,3 +152,41 @@ class SubscriptionToggle(views.APIView):
             message = 'подписка добавлена'
 
         return Response({"message": message}, status=status.HTTP_200_OK)
+
+#Payments
+class CoursePayment(views.APIView):
+    """POST /lms/courses/<pk>/buy/ — создание платежа и получение ссылки на оплату."""
+
+    def post(self, request, pk):
+        course = get_object_or_404(Course, pk=pk)
+
+        if course.price <= 0:
+            return Response(
+                {"detail": "У курса не задана цена для оплаты."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            product_id = create_stripe_product(course)
+            price_id = create_stripe_price(course, product_id)
+            payment_url, session_id = create_checkout_session(price_id)
+        except StripeAPIError as e:
+            return Response(
+                {"detail": f"Ошибка Stripe: {e.message}"},
+                status=e.status_code,
+            )
+
+        payment = Payments.objects.create(
+            user=request.user,
+            course=course,
+            amount=course.price,
+            stripe_product_id=product_id,
+            stripe_price_id=price_id,
+            stripe_session_id=session_id,
+            payment_link=payment_url,
+        )
+        payment.save()
+        return Response(
+            {"payment_link": payment_url, "payment_id": payment.pk},
+            status=status.HTTP_201_CREATED,
+        )

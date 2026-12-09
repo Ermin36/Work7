@@ -9,6 +9,12 @@ class Course(models.Model):
     title = models.CharField(max_length=100, verbose_name='Название')
     image = models.ImageField(default='default.jpeg', upload_to='courses/%Y/%m', verbose_name='Превью')
     description = models.TextField(verbose_name='Описание')
+    price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=0,
+        verbose_name='Цена',
+    )
     author = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

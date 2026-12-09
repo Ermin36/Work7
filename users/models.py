@@ -69,9 +69,20 @@ class Payments(models.Model):
     amount = models.DecimalField(max_digits=10, decimal_places=2, verbose_name='Сумма платежа')
     METHOD_CHOICES = (
         ('cash', 'Наличный'),
-        ('transfer', 'Перевод на счёт')
+        ('transfer', 'Перевод на счёт'),
+        ('stripe', 'Оплата через Stripe'),
     )
-    payment_method = models.CharField(choices=METHOD_CHOICES, max_length=10, verbose_name='Тип платежа')
+    payment_method = models.CharField(
+        choices=METHOD_CHOICES,
+        max_length=10,
+        default='stripe',
+        verbose_name='Тип платежа')
+
+    # поля для интеграции со Stripe
+    stripe_product_id = models.CharField(max_length=100, blank=True, null=True, verbose_name='ID продукта Stripe')
+    stripe_price_id = models.CharField(max_length=100, blank=True, null=True, verbose_name='ID цены Stripe')
+    stripe_session_id = models.CharField(max_length=255, blank=True, null=True, verbose_name='ID сессии Stripe')
+    payment_link = models.URLField(max_length=500, blank=True, null=True, verbose_name='Ссылка на оплату')
 
     def __str__(self):
         return f'{self.user.email} ({self.date_payment}): {self.amount}'
@@ -79,3 +90,4 @@ class Payments(models.Model):
     class Meta:
         verbose_name = 'Платёж'
         verbose_name_plural = 'Платежи'
+

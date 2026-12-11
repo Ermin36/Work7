@@ -2,12 +2,17 @@ from rest_framework import viewsets, generics, response, status, views
 from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from django.db.models import Exists, OuterRef
+from django.utils import timezone
+from datetime import timedelta
 
 from .models import Lesson, Course, Subscription
 from users.models import Payments
 from .pagination import CoursePagination, LessonPagination
 from .serializers import CourseSerializer, LessonSerializer
 from .permissions import IsOwnerOrModeratorReadOnly
+from .tasks import send_course_update_emails
+
+UPDATE_NOTIFICATION_INTERVAL = timedelta(hours=4)
 
 from .services import (
     StripeAPIError,
@@ -23,6 +28,11 @@ class CourseViewSet(viewsets.GenericViewSet):
     permission_classes = [IsOwnerOrModeratorReadOnly]
     pagination_class = CoursePagination
     serializer_class = CourseSerializer
+
+    def _maybe_notify(self, course):
+        """Рассылка подписчикам, если курс не обновлялся более 4 часов."""
+        if timezone.now() - course.updated_at >= UPDATE_NOTIFICATION_INTERVAL:
+            send_course_update_emails.delay(course.pk)
 
     def list(self, request):
         user = request.user
@@ -57,6 +67,7 @@ class CourseViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(course, data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        self._maybe_notify(course)
         return response.Response(serializer.data)
 
     def partial_update(self, request, pk=None):
@@ -64,6 +75,7 @@ class CourseViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(course, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         serializer.save()
+        self._maybe_notify(course)
         return response.Response(serializer.data)
 
     def destroy(self, request, pk=None):

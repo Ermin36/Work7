@@ -81,7 +81,7 @@ CACHES = {
 CELERY_BEAT_SCHEDULE = {
     'block_inactive_users_daily': {
         'task': 'users.tasks.block_inactive_users',
-        'schedule': timedelta(seconds=20),
+        'schedule': crontab(minute=0, hour=3),
     },
 }
 
